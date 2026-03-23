@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Franska genus</title>
+
+<!-- iOS PWA / hemskärm -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Franska">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f2ed">
+
+<!-- Generera app-ikon via canvas (visas på hemskärmen) -->
+<link rel="apple-touch-icon" id="appicon">
+<script>
+(function(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 180;
+  const ctx = c.getContext('2d');
+  // Bakgrund
+  ctx.fillStyle = '#185fa5';
+  ctx.beginPath();
+  ctx.roundRect(0,0,180,180,36);
+  ctx.fill();
+  // Text
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 62px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Le', 90, 72);
+  ctx.fillStyle = '#e6f1fb';
+  ctx.font = 'bold 62px Arial';
+  ctx.fillText('La', 90, 128);
+  const link = document.getElementById('appicon');
+  link.href = c.toDataURL('image/png');
+})();
+</script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f2ed;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+h1 { font-size: 22px; font-weight: 500; color: #2c2c2a; margin-bottom: 6px; text-align: center; }
+.subtitle { font-size: 14px; color: #888780; margin-bottom: 28px; text-align: center; }
+.card {
+  background: #fff;
+  border-radius: 16px;
+  border: 0.5px solid rgba(0,0,0,0.12);
+  padding: 28px 24px 24px;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.score-row { display: flex; gap: 10px; width: 100%; justify-content: center; }
+.pill { font-size: 13px; font-weight: 500; padding: 4px 14px; border-radius: 20px; }
+.pill-correct { background: #eaf3de; color: #3b6d11; }
+.pill-wrong   { background: #fcebeb; color: #a32d2d; }
+.progress-bg { width: 100%; height: 5px; background: #e8e6e0; border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 5px; border-radius: 3px; background: #1d9e75; transition: width 0.4s ease; }
+.word-area { text-align: center; padding: 8px 0 4px; }
+.french-word { font-size: 36px; font-weight: 500; color: #2c2c2a; letter-spacing: -0.5px; }
+.word-number { font-size: 12px; color: #b4b2a9; margin-top: 4px; }
+.reveal-btn {
+  background: #f4f2ed; border: 0.5px solid #d3d1c7; border-radius: 8px;
+  padding: 8px 20px; font-size: 13px; color: #5f5e5a; cursor: pointer; width: 100%;
+  transition: background 0.15s;
+}
+.reveal-btn:hover { background: #e8e6e0; }
+.translation {
+  font-size: 18px; font-weight: 500; color: #2c2c2a; text-align: center;
+  min-height: 28px; opacity: 0; transition: opacity 0.3s ease;
+}
+.translation.visible { opacity: 1; }
+
+/* Le / La buttons — white by default */
+.btn-row { display: flex; gap: 10px; width: 100%; }
+.btn-le, .btn-la {
+  flex: 1;
+  padding: 15px 0;
+  border-radius: 12px;
+  font-size: 22px;
+  font-weight: 500;
+  border: 1.5px solid #d3d1c7;
+  background: #ffffff;
+  color: #2c2c2a;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s, transform 0.08s;
+}
+.btn-le:hover:not(:disabled), .btn-la:hover:not(:disabled) {
+  background: #f4f2ed; border-color: #888780;
+}
+.btn-le:active:not(:disabled), .btn-la:active:not(:disabled) { transform: scale(0.97); }
+.btn-le:disabled, .btn-la:disabled { cursor: default; }
+.btn-le.correct, .btn-la.correct {
+  background: #1d9e75 !important; color: #fff !important; border-color: #1d9e75 !important;
+}
+.btn-le.wrong, .btn-la.wrong {
+  background: #e24b4a !important; color: #fff !important; border-color: #e24b4a !important;
+}
+
+/* Result line shown after answer */
+.result-word {
+  font-size: 24px; font-weight: 500; color: #2c2c2a; text-align: center;
+  min-height: 36px; opacity: 0; transition: opacity 0.25s ease; letter-spacing: -0.3px;
+}
+.result-word.visible { opacity: 1; }
+
+.feedback-msg { font-size: 13px; min-height: 18px; font-weight: 500; text-align: center; }
+.feedback-msg.correct { color: #3b6d11; }
+.feedback-msg.wrong   { color: #a32d2d; }
+
+.next-btn {
+  background: #2c2c2a; color: #f4f2ed; border: none; border-radius: 10px;
+  padding: 12px 32px; font-size: 15px; font-weight: 500; cursor: pointer; width: 100%;
+  opacity: 0; pointer-events: none; transition: background 0.15s, opacity 0.25s;
+}
+.next-btn.visible { opacity: 1; pointer-events: all; }
+.next-btn:hover { background: #444441; }
+
+.game-content { width: 100%; display: flex; flex-direction: column; gap: 18px; }
+
+/* End screen */
+.end-screen { display: none; flex-direction: column; align-items: center; gap: 16px; text-align: center; width: 100%; }
+.end-screen.visible { display: flex; }
+.end-score { font-size: 52px; font-weight: 500; color: #2c2c2a; }
+.end-label { font-size: 16px; color: #5f5e5a; }
+.restart-btn {
+  background: #185fa5; color: #e6f1fb; border: none; border-radius: 10px;
+  padding: 13px 32px; font-size: 15px; font-weight: 500; cursor: pointer; width: 100%; margin-top: 8px;
+}
+.restart-btn:hover { background: #0c447c; }
+</style>
+</head>
+<body>
+
+<h1>Le eller La?</h1>
+<p class="subtitle">Lär dig franska substantivens genus</p>
+
+<div class="card">
+  <div class="score-row">
+    <span class="pill pill-correct" id="correct-count">✓ 0</span>
+    <span class="pill pill-wrong" id="wrong-count">✗ 0</span>
+  </div>
+  <div class="progress-bg"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+
+  <div class="game-content" id="game-content">
+    <div class="word-area">
+      <div class="french-word" id="french-word">–</div>
+      <div class="word-number" id="word-number"></div>
+    </div>
+    <button class="reveal-btn" id="reveal-btn" onclick="revealTranslation()">👁 visa översättning</button>
+    <div class="translation" id="translation"></div>
+    <div class="btn-row">
+      <button class="btn-le" id="btn-le" onclick="guess('le')">Le</button>
+      <button class="btn-la" id="btn-la" onclick="guess('la')">La</button>
+    </div>
+    <div class="result-word" id="result-word"></div>
+    <div class="feedback-msg" id="feedback"></div>
+    <button class="next-btn" id="next-btn" onclick="nextWord()">Nästa ord →</button>
+  </div>
+
+  <div class="end-screen" id="end-screen">
+    <div class="end-score" id="end-score"></div>
+    <div class="end-label" id="end-label"></div>
+    <button class="restart-btn" onclick="restartGame()">Spela igen</button>
+  </div>
+</div>
+
+<script>
+const ALL_WORDS = [
+  {fr:"homme",art:"le",sv:"man"},
+  {fr:"femme",art:"la",sv:"kvinna"},
+  {fr:"enfant",art:"le",sv:"barn"},
+  {fr:"garçon",art:"le",sv:"pojke"},
+  {fr:"fille",art:"la",sv:"flicka"},
+  {fr:"bébé",art:"le",sv:"bebis"},
+  {fr:"adulte",art:"le",sv:"vuxen"},
+  {fr:"personne",art:"la",sv:"person"},
+  {fr:"ami",art:"le",sv:"vän (man)"},
+  {fr:"amie",art:"la",sv:"vän (kvinna)"},
+  {fr:"copain",art:"le",sv:"kompis (man)"},
+  {fr:"copine",art:"la",sv:"kompis (kvinna)"},
+  {fr:"voisin",art:"le",sv:"granne (man)"},
+  {fr:"voisine",art:"la",sv:"granne (kvinna)"},
+  {fr:"étranger",art:"le",sv:"utlänning"},
+  {fr:"habitant",art:"le",sv:"invånare"},
+  {fr:"père",art:"le",sv:"far"},
+  {fr:"mère",art:"la",sv:"mor"},
+  {fr:"fils",art:"le",sv:"son"},
+  {fr:"frère",art:"le",sv:"bror"},
+  {fr:"sœur",art:"la",sv:"syster"},
+  {fr:"mari",art:"le",sv:"make"},
+  {fr:"épouse",art:"la",sv:"hustru"},
+  {fr:"couple",art:"le",sv:"par"},
+  {fr:"famille",art:"la",sv:"familj"},
+  {fr:"parent",art:"le",sv:"förälder"},
+  {fr:"grand-père",art:"le",sv:"farfar/morfar"},
+  {fr:"grand-mère",art:"la",sv:"farmor/mormor"},
+  {fr:"oncle",art:"le",sv:"farbror/morbror"},
+  {fr:"tante",art:"la",sv:"faster/moster"},
+  {fr:"cousin",art:"le",sv:"kusin (man)"},
+  {fr:"cousine",art:"la",sv:"kusin (kvinna)"},
+  {fr:"neveu",art:"le",sv:"nevö"},
+  {fr:"nièce",art:"la",sv:"niece"},
+  {fr:"corps",art:"le",sv:"kropp"},
+  {fr:"tête",art:"la",sv:"huvud"},
+  {fr:"visage",art:"le",sv:"ansikte"},
+  {fr:"front",art:"le",sv:"panna"},
+  {fr:"joue",art:"la",sv:"kind"},
+  {fr:"menton",art:"le",sv:"haka"},
+  {fr:"cou",art:"le",sv:"hals"},
+  {fr:"épaule",art:"la",sv:"axel"},
+  {fr:"bras",art:"le",sv:"arm"},
+  {fr:"coude",art:"le",sv:"armbåge"},
+  {fr:"poignet",art:"le",sv:"handled"},
+  {fr:"main",art:"la",sv:"hand"},
+  {fr:"doigt",art:"le",sv:"finger"},
+  {fr:"pouce",art:"le",sv:"tumme"},
+  {fr:"ongle",art:"le",sv:"nagel"},
+  {fr:"poitrine",art:"la",sv:"bröstkorg"},
+  {fr:"ventre",art:"le",sv:"mage"},
+  {fr:"dos",art:"le",sv:"rygg"},
+  {fr:"hanche",art:"la",sv:"höft"},
+  {fr:"jambe",art:"la",sv:"ben"},
+  {fr:"genou",art:"le",sv:"knä"},
+  {fr:"cheville",art:"la",sv:"fotled"},
+  {fr:"pied",art:"le",sv:"fot"},
+  {fr:"orteil",art:"le",sv:"tå"},
+  {fr:"œil",art:"le",sv:"öga"},
+  {fr:"oreille",art:"la",sv:"öra"},
+  {fr:"nez",art:"le",sv:"näsa"},
+  {fr:"bouche",art:"la",sv:"mun"},
+  {fr:"lèvre",art:"la",sv:"läpp"},
+  {fr:"dent",art:"la",sv:"tand"},
+  {fr:"langue",art:"la",sv:"tunga"},
+  {fr:"gorge",art:"la",sv:"strupe"},
+  {fr:"cheveu",art:"le",sv:"hår"},
+  {fr:"peau",art:"la",sv:"hud"},
+  {fr:"os",art:"le",sv:"ben (skelett)"},
+  {fr:"muscle",art:"le",sv:"muskel"},
+  {fr:"sang",art:"le",sv:"blod"},
+  {fr:"cœur",art:"le",sv:"hjärta"},
+  {fr:"poumon",art:"le",sv:"lunga"},
+  {fr:"estomac",art:"le",sv:"magsäck"},
+  {fr:"cerveau",art:"le",sv:"hjärna"},
+  {fr:"nerf",art:"le",sv:"nerv"},
+  {fr:"maison",art:"la",sv:"hus"},
+  {fr:"appartement",art:"le",sv:"lägenhet"},
+  {fr:"immeuble",art:"le",sv:"hyreshus"},
+  {fr:"villa",art:"la",sv:"villa"},
+  {fr:"chambre",art:"la",sv:"sovrum"},
+  {fr:"salon",art:"le",sv:"vardagsrum"},
+  {fr:"cuisine",art:"la",sv:"kök"},
+  {fr:"salle de bain",art:"la",sv:"badrum"},
+  {fr:"toilette",art:"la",sv:"toalett"},
+  {fr:"couloir",art:"le",sv:"korridor"},
+  {fr:"cave",art:"la",sv:"källare"},
+  {fr:"grenier",art:"le",sv:"vind"},
+  {fr:"balcon",art:"le",sv:"balkong"},
+  {fr:"terrasse",art:"la",sv:"terrass"},
+  {fr:"jardin",art:"le",sv:"trädgård"},
+  {fr:"garage",art:"le",sv:"garage"},
+  {fr:"porte",art:"la",sv:"dörr"},
+  {fr:"fenêtre",art:"la",sv:"fönster"},
+  {fr:"mur",art:"le",sv:"vägg"},
+  {fr:"sol",art:"le",sv:"golv"},
+  {fr:"plafond",art:"le",sv:"tak (inomhus)"},
+  {fr:"escalier",art:"le",sv:"trappa"},
+  {fr:"ascenseur",art:"le",sv:"hiss"},
+  {fr:"table",art:"la",sv:"bord"},
+  {fr:"chaise",art:"la",sv:"stol"},
+  {fr:"canapé",art:"le",sv:"soffa"},
+  {fr:"fauteuil",art:"le",sv:"fåtölj"},
+  {fr:"lit",art:"le",sv:"säng"},
+  {fr:"armoire",art:"la",sv:"garderob"},
+  {fr:"étagère",art:"la",sv:"hylla"},
+  {fr:"bureau",art:"le",sv:"skrivbord"},
+  {fr:"lampe",art:"la",sv:"lampa"},
+  {fr:"rideau",art:"le",sv:"gardin"},
+  {fr:"miroir",art:"le",sv:"spegel"},
+  {fr:"tapis",art:"le",sv:"matta"},
+  {fr:"tableau",art:"le",sv:"tavla"},
+  {fr:"horloge",art:"la",sv:"väggklocka"},
+  {fr:"clé",art:"la",sv:"nyckel"},
+  {fr:"serrure",art:"la",sv:"lås"},
+  {fr:"sonnette",art:"la",sv:"ringklocka"},
+  {fr:"toit",art:"le",sv:"tak (utsida)"},
+  {fr:"cheminée",art:"la",sv:"spis/skorsten"},
+  {fr:"radiateur",art:"le",sv:"element"},
+  {fr:"chauffage",art:"le",sv:"uppvärmning"},
+  {fr:"pain",art:"le",sv:"bröd"},
+  {fr:"beurre",art:"le",sv:"smör"},
+  {fr:"fromage",art:"le",sv:"ost"},
+  {fr:"lait",art:"le",sv:"mjölk"},
+  {fr:"œuf",art:"le",sv:"ägg"},
+  {fr:"viande",art:"la",sv:"kött"},
+  {fr:"poulet",art:"le",sv:"kyckling"},
+  {fr:"bœuf",art:"le",sv:"nötkött"},
+  {fr:"porc",art:"le",sv:"fläsk"},
+  {fr:"poisson",art:"le",sv:"fisk"},
+  {fr:"crevette",art:"la",sv:"räka"},
+  {fr:"légume",art:"le",sv:"grönsak"},
+  {fr:"fruit",art:"le",sv:"frukt"},
+  {fr:"pomme",art:"la",sv:"äpple"},
+  {fr:"poire",art:"la",sv:"päron"},
+  {fr:"banane",art:"la",sv:"banan"},
+  {fr:"orange",art:"la",sv:"apelsin"},
+  {fr:"citron",art:"le",sv:"citron"},
+  {fr:"fraise",art:"la",sv:"jordgubbe"},
+  {fr:"raisin",art:"le",sv:"druva"},
+  {fr:"tomate",art:"la",sv:"tomat"},
+  {fr:"pomme de terre",art:"la",sv:"potatis"},
+  {fr:"carotte",art:"la",sv:"morot"},
+  {fr:"oignon",art:"le",sv:"lök"},
+  {fr:"ail",art:"le",sv:"vitlök"},
+  {fr:"riz",art:"le",sv:"ris"},
+  {fr:"pâte",art:"la",sv:"pasta"},
+  {fr:"soupe",art:"la",sv:"soppa"},
+  {fr:"salade",art:"la",sv:"sallad"},
+  {fr:"sauce",art:"la",sv:"sås"},
+  {fr:"sel",art:"le",sv:"salt"},
+  {fr:"sucre",art:"le",sv:"socker"},
+  {fr:"huile",art:"la",sv:"olja"},
+  {fr:"vinaigre",art:"le",sv:"vinäger"},
+  {fr:"eau",art:"la",sv:"vatten"},
+  {fr:"vin",art:"le",sv:"vin"},
+  {fr:"bière",art:"la",sv:"öl"},
+  {fr:"café",art:"le",sv:"kaffe"},
+  {fr:"thé",art:"le",sv:"te"},
+  {fr:"jus",art:"le",sv:"juice"},
+  {fr:"chocolat",art:"le",sv:"choklad"},
+  {fr:"gâteau",art:"le",sv:"tårta"},
+  {fr:"tarte",art:"la",sv:"paj"},
+  {fr:"glace",art:"la",sv:"glass"},
+  {fr:"bonbon",art:"le",sv:"godis"},
+  {fr:"repas",art:"le",sv:"måltid"},
+  {fr:"déjeuner",art:"le",sv:"lunch"},
+  {fr:"dîner",art:"le",sv:"middag"},
+  {fr:"petit-déjeuner",art:"le",sv:"frukost"},
+  {fr:"assiette",art:"la",sv:"tallrik"},
+  {fr:"bol",art:"le",sv:"skål"},
+  {fr:"verre",art:"le",sv:"glas"},
+  {fr:"tasse",art:"la",sv:"kopp"},
+  {fr:"fourchette",art:"la",sv:"gaffel"},
+  {fr:"couteau",art:"le",sv:"kniv"},
+  {fr:"cuillère",art:"la",sv:"sked"},
+  {fr:"recette",art:"la",sv:"recept"},
+  {fr:"ingrédient",art:"le",sv:"ingrediens"},
+  {fr:"farine",art:"la",sv:"mjöl"},
+  {fr:"épice",art:"la",sv:"krydda"},
+  {fr:"miel",art:"le",sv:"honung"},
+  {fr:"confiture",art:"la",sv:"sylt"},
+  {fr:"crème",art:"la",sv:"grädde"},
+  {fr:"yaourt",art:"le",sv:"yoghurt"},
+  {fr:"sandwich",art:"le",sv:"smörgås"},
+  {fr:"pizza",art:"la",sv:"pizza"},
+  {fr:"dessert",art:"le",sv:"dessert"},
+  {fr:"vêtement",art:"le",sv:"klädesplagg"},
+  {fr:"robe",art:"la",sv:"klänning"},
+  {fr:"jupe",art:"la",sv:"kjol"},
+  {fr:"pantalon",art:"le",sv:"byxor"},
+  {fr:"jean",art:"le",sv:"jeans"},
+  {fr:"short",art:"le",sv:"shorts"},
+  {fr:"chemise",art:"la",sv:"skjorta"},
+  {fr:"chemisier",art:"le",sv:"blus"},
+  {fr:"pull",art:"le",sv:"tröja"},
+  {fr:"veste",art:"la",sv:"jacka"},
+  {fr:"manteau",art:"le",sv:"kappa"},
+  {fr:"imperméable",art:"le",sv:"regnrock"},
+  {fr:"chapeau",art:"le",sv:"hatt"},
+  {fr:"casquette",art:"la",sv:"keps"},
+  {fr:"écharpe",art:"la",sv:"halsduk"},
+  {fr:"gant",art:"le",sv:"handske"},
+  {fr:"chaussette",art:"la",sv:"strumpa"},
+  {fr:"chaussure",art:"la",sv:"sko"},
+  {fr:"botte",art:"la",sv:"stövel"},
+  {fr:"sandale",art:"la",sv:"sandal"},
+  {fr:"sac",art:"le",sv:"väska"},
+  {fr:"ceinture",art:"la",sv:"bälte"},
+  {fr:"montre",art:"la",sv:"armbandsur"},
+  {fr:"bijou",art:"le",sv:"smycke"},
+  {fr:"bague",art:"la",sv:"ring"},
+  {fr:"collier",art:"le",sv:"halsband"},
+  {fr:"monde",art:"le",sv:"värld"},
+  {fr:"nature",art:"la",sv:"natur"},
+  {fr:"terre",art:"la",sv:"jord"},
+  {fr:"ciel",art:"le",sv:"himmel"},
+  {fr:"air",art:"le",sv:"luft"},
+  {fr:"feu",art:"le",sv:"eld"},
+  {fr:"soleil",art:"le",sv:"sol"},
+  {fr:"lune",art:"la",sv:"måne"},
+  {fr:"étoile",art:"la",sv:"stjärna"},
+  {fr:"nuage",art:"le",sv:"moln"},
+  {fr:"pluie",art:"la",sv:"regn"},
+  {fr:"neige",art:"la",sv:"snö"},
+  {fr:"vent",art:"le",sv:"vind"},
+  {fr:"tempête",art:"la",sv:"storm"},
+  {fr:"orage",art:"le",sv:"åskväder"},
+  {fr:"brouillard",art:"le",sv:"dimma"},
+  {fr:"chaleur",art:"la",sv:"värme"},
+  {fr:"mer",art:"la",sv:"hav"},
+  {fr:"lac",art:"le",sv:"sjö"},
+  {fr:"rivière",art:"la",sv:"flod"},
+  {fr:"fleuve",art:"le",sv:"stor flod"},
+  {fr:"montagne",art:"la",sv:"berg"},
+  {fr:"colline",art:"la",sv:"kulle"},
+  {fr:"vallée",art:"la",sv:"dal"},
+  {fr:"plaine",art:"la",sv:"slätt"},
+  {fr:"forêt",art:"la",sv:"skog"},
+  {fr:"arbre",art:"le",sv:"träd"},
+  {fr:"fleur",art:"la",sv:"blomma"},
+  {fr:"herbe",art:"la",sv:"gräs"},
+  {fr:"feuille",art:"la",sv:"löv/blad"},
+  {fr:"branche",art:"la",sv:"gren"},
+  {fr:"racine",art:"la",sv:"rot"},
+  {fr:"plante",art:"la",sv:"växt"},
+  {fr:"pierre",art:"la",sv:"sten"},
+  {fr:"sable",art:"le",sv:"sand"},
+  {fr:"île",art:"la",sv:"ö"},
+  {fr:"désert",art:"le",sv:"öken"},
+  {fr:"côte",art:"la",sv:"kust"},
+  {fr:"plage",art:"la",sv:"strand"},
+  {fr:"falaise",art:"la",sv:"klippa"},
+  {fr:"animal",art:"le",sv:"djur"},
+  {fr:"chien",art:"le",sv:"hund"},
+  {fr:"chat",art:"le",sv:"katt"},
+  {fr:"cheval",art:"le",sv:"häst"},
+  {fr:"vache",art:"la",sv:"ko"},
+  {fr:"mouton",art:"le",sv:"får"},
+  {fr:"cochon",art:"le",sv:"gris"},
+  {fr:"lapin",art:"le",sv:"kanin"},
+  {fr:"souris",art:"la",sv:"mus"},
+  {fr:"rat",art:"le",sv:"råtta"},
+  {fr:"loup",art:"le",sv:"varg"},
+  {fr:"renard",art:"le",sv:"räv"},
+  {fr:"ours",art:"le",sv:"björn"},
+  {fr:"lion",art:"le",sv:"lejon"},
+  {fr:"tigre",art:"le",sv:"tiger"},
+  {fr:"éléphant",art:"le",sv:"elefant"},
+  {fr:"girafe",art:"la",sv:"giraff"},
+  {fr:"singe",art:"le",sv:"apa"},
+  {fr:"serpent",art:"le",sv:"orm"},
+  {fr:"grenouille",art:"la",sv:"groda"},
+  {fr:"oiseau",art:"le",sv:"fågel"},
+  {fr:"aigle",art:"le",sv:"örn"},
+  {fr:"poule",art:"la",sv:"höna"},
+  {fr:"canard",art:"le",sv:"anka"},
+  {fr:"papillon",art:"le",sv:"fjäril"},
+  {fr:"abeille",art:"la",sv:"bi"},
+  {fr:"fourmi",art:"la",sv:"myra"},
+  {fr:"mouche",art:"la",sv:"fluga"},
+  {fr:"araignée",art:"la",sv:"spindel"},
+  {fr:"requin",art:"le",sv:"haj"},
+  {fr:"baleine",art:"la",sv:"val"},
+  {fr:"dauphin",art:"le",sv:"delfin"},
+  {fr:"ville",art:"la",sv:"stad"},
+  {fr:"village",art:"le",sv:"by"},
+  {fr:"quartier",art:"le",sv:"stadsdel"},
+  {fr:"centre",art:"le",sv:"centrum"},
+  {fr:"banlieue",art:"la",sv:"förort"},
+  {fr:"rue",art:"la",sv:"gata"},
+  {fr:"avenue",art:"la",sv:"aveny"},
+  {fr:"boulevard",art:"le",sv:"boulevard"},
+  {fr:"place",art:"la",sv:"torg"},
+  {fr:"pont",art:"le",sv:"bro"},
+  {fr:"route",art:"la",sv:"väg"},
+  {fr:"autoroute",art:"la",sv:"motorväg"},
+  {fr:"chemin",art:"le",sv:"stig/väg"},
+  {fr:"trottoir",art:"le",sv:"trottoar"},
+  {fr:"carrefour",art:"le",sv:"korsning"},
+  {fr:"bâtiment",art:"le",sv:"byggnad"},
+  {fr:"église",art:"la",sv:"kyrka"},
+  {fr:"cathédrale",art:"la",sv:"katedral"},
+  {fr:"mosquée",art:"la",sv:"moské"},
+  {fr:"école",art:"la",sv:"skola"},
+  {fr:"lycée",art:"le",sv:"gymnasium"},
+  {fr:"université",art:"la",sv:"universitet"},
+  {fr:"bibliothèque",art:"la",sv:"bibliotek"},
+  {fr:"musée",art:"le",sv:"museum"},
+  {fr:"théâtre",art:"le",sv:"teater"},
+  {fr:"cinéma",art:"le",sv:"biograf"},
+  {fr:"hôpital",art:"le",sv:"sjukhus"},
+  {fr:"clinique",art:"la",sv:"klinik"},
+  {fr:"pharmacie",art:"la",sv:"apotek"},
+  {fr:"banque",art:"la",sv:"bank"},
+  {fr:"poste",art:"la",sv:"post"},
+  {fr:"commissariat",art:"le",sv:"polisstation"},
+  {fr:"prison",art:"la",sv:"fängelse"},
+  {fr:"parc",art:"le",sv:"park"},
+  {fr:"stade",art:"le",sv:"stadion"},
+  {fr:"piscine",art:"la",sv:"simbassäng"},
+  {fr:"magasin",art:"le",sv:"butik"},
+  {fr:"supermarché",art:"le",sv:"stormarknad"},
+  {fr:"marché",art:"le",sv:"marknad"},
+  {fr:"restaurant",art:"le",sv:"restaurang"},
+  {fr:"bar",art:"le",sv:"bar"},
+  {fr:"hôtel",art:"le",sv:"hotell"},
+  {fr:"voiture",art:"la",sv:"bil"},
+  {fr:"camion",art:"le",sv:"lastbil"},
+  {fr:"moto",art:"la",sv:"motorcykel"},
+  {fr:"vélo",art:"le",sv:"cykel"},
+  {fr:"train",art:"le",sv:"tåg"},
+  {fr:"métro",art:"le",sv:"tunnelbana"},
+  {fr:"bus",art:"le",sv:"buss"},
+  {fr:"tramway",art:"le",sv:"spårvagn"},
+  {fr:"taxi",art:"le",sv:"taxi"},
+  {fr:"avion",art:"le",sv:"flygplan"},
+  {fr:"bateau",art:"le",sv:"båt"},
+  {fr:"ferry",art:"le",sv:"färja"},
+  {fr:"hélicoptère",art:"le",sv:"helikopter"},
+  {fr:"gare",art:"la",sv:"tågstation"},
+  {fr:"aéroport",art:"le",sv:"flygplats"},
+  {fr:"port",art:"le",sv:"hamn"},
+  {fr:"arrêt",art:"le",sv:"hållplats"},
+  {fr:"parking",art:"le",sv:"parkering"},
+  {fr:"billet",art:"le",sv:"biljett"},
+  {fr:"passeport",art:"le",sv:"pass"},
+  {fr:"visa",art:"le",sv:"visum"},
+  {fr:"valise",art:"la",sv:"resväska"},
+  {fr:"permis",art:"le",sv:"körkort"},
+  {fr:"travail",art:"le",sv:"arbete"},
+  {fr:"emploi",art:"le",sv:"jobb"},
+  {fr:"métier",art:"le",sv:"yrke"},
+  {fr:"carrière",art:"la",sv:"karriär"},
+  {fr:"salaire",art:"le",sv:"lön"},
+  {fr:"revenu",art:"le",sv:"inkomst"},
+  {fr:"argent",art:"le",sv:"pengar"},
+  {fr:"prix",art:"le",sv:"pris"},
+  {fr:"coût",art:"le",sv:"kostnad"},
+  {fr:"dette",art:"la",sv:"skuld"},
+  {fr:"économie",art:"la",sv:"ekonomi"},
+  {fr:"entreprise",art:"la",sv:"företag"},
+  {fr:"société",art:"la",sv:"bolag"},
+  {fr:"industrie",art:"la",sv:"industri"},
+  {fr:"commerce",art:"le",sv:"handel"},
+  {fr:"produit",art:"le",sv:"produkt"},
+  {fr:"service",art:"le",sv:"tjänst"},
+  {fr:"client",art:"le",sv:"kund"},
+  {fr:"patron",art:"le",sv:"chef"},
+  {fr:"employé",art:"le",sv:"anställd"},
+  {fr:"ouvrier",art:"le",sv:"arbetare"},
+  {fr:"ingénieur",art:"le",sv:"ingenjör"},
+  {fr:"médecin",art:"le",sv:"läkare"},
+  {fr:"professeur",art:"le",sv:"lärare"},
+  {fr:"avocat",art:"le",sv:"advokat"},
+  {fr:"architecte",art:"le",sv:"arkitekt"},
+  {fr:"artiste",art:"le",sv:"konstnär"},
+  {fr:"musicien",art:"le",sv:"musiker"},
+  {fr:"réunion",art:"la",sv:"möte"},
+  {fr:"contrat",art:"le",sv:"kontrakt"},
+  {fr:"projet",art:"le",sv:"projekt"},
+  {fr:"budget",art:"le",sv:"budget"},
+  {fr:"impôt",art:"le",sv:"skatt"},
+  {fr:"facture",art:"la",sv:"faktura"},
+  {fr:"retraite",art:"la",sv:"pension"},
+  {fr:"grève",art:"la",sv:"strejk"},
+  {fr:"chômage",art:"le",sv:"arbetslöshet"},
+  {fr:"classe",art:"la",sv:"klass"},
+  {fr:"élève",art:"le",sv:"elev"},
+  {fr:"étudiant",art:"le",sv:"student"},
+  {fr:"cours",art:"le",sv:"lektion/kurs"},
+  {fr:"leçon",art:"la",sv:"lektion"},
+  {fr:"devoir",art:"le",sv:"läxa"},
+  {fr:"examen",art:"le",sv:"prov"},
+  {fr:"note",art:"la",sv:"betyg"},
+  {fr:"livre",art:"le",sv:"bok"},
+  {fr:"cahier",art:"le",sv:"häfte"},
+  {fr:"stylo",art:"le",sv:"penna"},
+  {fr:"crayon",art:"le",sv:"blyerts"},
+  {fr:"règle",art:"la",sv:"linjal"},
+  {fr:"gomme",art:"la",sv:"suddgummi"},
+  {fr:"dictionnaire",art:"le",sv:"ordbok"},
+  {fr:"grammaire",art:"la",sv:"grammatik"},
+  {fr:"vocabulaire",art:"le",sv:"ordförråd"},
+  {fr:"diplôme",art:"le",sv:"diplom"},
+  {fr:"bourse",art:"la",sv:"stipendium"},
+  {fr:"téléphone",art:"le",sv:"telefon"},
+  {fr:"portable",art:"le",sv:"mobiltelefon"},
+  {fr:"ordinateur",art:"le",sv:"dator"},
+  {fr:"tablette",art:"la",sv:"surfplatta"},
+  {fr:"écran",art:"le",sv:"skärm"},
+  {fr:"clavier",art:"le",sv:"tangentbord"},
+  {fr:"imprimante",art:"la",sv:"skrivare"},
+  {fr:"réseau",art:"le",sv:"nätverk"},
+  {fr:"site",art:"le",sv:"webbplats"},
+  {fr:"application",art:"la",sv:"app"},
+  {fr:"logiciel",art:"le",sv:"program"},
+  {fr:"fichier",art:"le",sv:"fil"},
+  {fr:"dossier",art:"le",sv:"mapp"},
+  {fr:"mot de passe",art:"le",sv:"lösenord"},
+  {fr:"email",art:"le",sv:"e-post"},
+  {fr:"message",art:"le",sv:"meddelande"},
+  {fr:"photo",art:"la",sv:"foto"},
+  {fr:"vidéo",art:"la",sv:"video"},
+  {fr:"musique",art:"la",sv:"musik"},
+  {fr:"film",art:"le",sv:"film"},
+  {fr:"série",art:"la",sv:"serie"},
+  {fr:"radio",art:"la",sv:"radio"},
+  {fr:"journal",art:"le",sv:"tidning"},
+  {fr:"magazine",art:"le",sv:"magasin"},
+  {fr:"télévision",art:"la",sv:"television"},
+  {fr:"caméra",art:"la",sv:"kamera"},
+  {fr:"batterie",art:"la",sv:"batteri"},
+  {fr:"chargeur",art:"le",sv:"laddare"},
+  {fr:"câble",art:"le",sv:"kabel"},
+  {fr:"santé",art:"la",sv:"hälsa"},
+  {fr:"maladie",art:"la",sv:"sjukdom"},
+  {fr:"douleur",art:"la",sv:"smärta"},
+  {fr:"fièvre",art:"la",sv:"feber"},
+  {fr:"rhume",art:"le",sv:"förkylning"},
+  {fr:"toux",art:"la",sv:"hosta"},
+  {fr:"allergie",art:"la",sv:"allergi"},
+  {fr:"blessure",art:"la",sv:"skada"},
+  {fr:"fracture",art:"la",sv:"fraktur"},
+  {fr:"opération",art:"la",sv:"operation"},
+  {fr:"traitement",art:"le",sv:"behandling"},
+  {fr:"médicament",art:"le",sv:"läkemedel"},
+  {fr:"comprimé",art:"le",sv:"tablett"},
+  {fr:"vaccin",art:"le",sv:"vaccin"},
+  {fr:"spécialiste",art:"le",sv:"specialist"},
+  {fr:"dentiste",art:"le",sv:"tandläkare"},
+  {fr:"ambulance",art:"la",sv:"ambulans"},
+  {fr:"ordonnance",art:"la",sv:"recept"},
+  {fr:"sommeil",art:"le",sv:"sömn"},
+  {fr:"stress",art:"le",sv:"stress"},
+  {fr:"dépression",art:"la",sv:"depression"},
+  {fr:"amour",art:"le",sv:"kärlek"},
+  {fr:"haine",art:"la",sv:"hat"},
+  {fr:"joie",art:"la",sv:"glädje"},
+  {fr:"tristesse",art:"la",sv:"sorg"},
+  {fr:"peur",art:"la",sv:"rädsla"},
+  {fr:"colère",art:"la",sv:"ilska"},
+  {fr:"honte",art:"la",sv:"skam"},
+  {fr:"fierté",art:"la",sv:"stolthet"},
+  {fr:"jalousie",art:"la",sv:"svartsjuka"},
+  {fr:"espoir",art:"le",sv:"hopp"},
+  {fr:"désespoir",art:"le",sv:"förtvivlan"},
+  {fr:"bonheur",art:"le",sv:"lycka"},
+  {fr:"plaisir",art:"le",sv:"nöje"},
+  {fr:"souffrance",art:"la",sv:"lidande"},
+  {fr:"confiance",art:"la",sv:"förtroende"},
+  {fr:"respect",art:"le",sv:"respekt"},
+  {fr:"curiosité",art:"la",sv:"nyfikenhet"},
+  {fr:"enthousiasme",art:"le",sv:"entusiasm"},
+  {fr:"passion",art:"la",sv:"passion"},
+  {fr:"désir",art:"le",sv:"begär"},
+  {fr:"rêve",art:"le",sv:"dröm"},
+  {fr:"souvenir",art:"le",sv:"minne"},
+  {fr:"temps",art:"le",sv:"tid/väder"},
+  {fr:"moment",art:"le",sv:"ögonblick"},
+  {fr:"seconde",art:"la",sv:"sekund"},
+  {fr:"minute",art:"la",sv:"minut"},
+  {fr:"heure",art:"la",sv:"timme"},
+  {fr:"jour",art:"le",sv:"dag"},
+  {fr:"nuit",art:"la",sv:"natt"},
+  {fr:"matin",art:"le",sv:"morgon"},
+  {fr:"midi",art:"le",sv:"middag (kl 12)"},
+  {fr:"après-midi",art:"le",sv:"eftermiddag"},
+  {fr:"soir",art:"le",sv:"kväll"},
+  {fr:"semaine",art:"la",sv:"vecka"},
+  {fr:"mois",art:"le",sv:"månad"},
+  {fr:"année",art:"la",sv:"år"},
+  {fr:"siècle",art:"le",sv:"sekel"},
+  {fr:"passé",art:"le",sv:"förflutna"},
+  {fr:"présent",art:"le",sv:"nutid"},
+  {fr:"futur",art:"le",sv:"framtid"},
+  {fr:"époque",art:"la",sv:"epok"},
+  {fr:"période",art:"la",sv:"period"},
+  {fr:"date",art:"la",sv:"datum"},
+  {fr:"calendrier",art:"le",sv:"kalender"},
+  {fr:"retard",art:"le",sv:"försening"},
+  {fr:"délai",art:"le",sv:"tidsfrist"},
+  {fr:"saison",art:"la",sv:"årstid"},
+  {fr:"printemps",art:"le",sv:"vår"},
+  {fr:"été",art:"le",sv:"sommar"},
+  {fr:"automne",art:"le",sv:"höst"},
+  {fr:"hiver",art:"le",sv:"vinter"},
+  {fr:"lundi",art:"le",sv:"måndag"},
+  {fr:"mardi",art:"le",sv:"tisdag"},
+  {fr:"mercredi",art:"le",sv:"onsdag"},
+  {fr:"jeudi",art:"le",sv:"torsdag"},
+  {fr:"vendredi",art:"le",sv:"fredag"},
+  {fr:"samedi",art:"le",sv:"lördag"},
+  {fr:"dimanche",art:"le",sv:"söndag"},
+  {fr:"pays",art:"le",sv:"land"},
+  {fr:"état",art:"le",sv:"stat"},
+  {fr:"nation",art:"la",sv:"nation"},
+  {fr:"région",art:"la",sv:"region"},
+  {fr:"commune",art:"la",sv:"kommun"},
+  {fr:"capitale",art:"la",sv:"huvudstad"},
+  {fr:"frontière",art:"la",sv:"gräns"},
+  {fr:"citoyen",art:"le",sv:"medborgare"},
+  {fr:"population",art:"la",sv:"befolkning"},
+  {fr:"gouvernement",art:"le",sv:"regering"},
+  {fr:"président",art:"le",sv:"president"},
+  {fr:"ministre",art:"le",sv:"minister"},
+  {fr:"parlement",art:"le",sv:"parlament"},
+  {fr:"loi",art:"la",sv:"lag"},
+  {fr:"droit",art:"le",sv:"rätt"},
+  {fr:"liberté",art:"la",sv:"frihet"},
+  {fr:"démocratie",art:"la",sv:"demokrati"},
+  {fr:"élection",art:"la",sv:"val"},
+  {fr:"vote",art:"le",sv:"röst/omröstning"},
+  {fr:"parti",art:"le",sv:"parti"},
+  {fr:"politique",art:"la",sv:"politik"},
+  {fr:"guerre",art:"la",sv:"krig"},
+  {fr:"paix",art:"la",sv:"fred"},
+  {fr:"armée",art:"la",sv:"armé"},
+  {fr:"soldat",art:"le",sv:"soldat"},
+  {fr:"police",art:"la",sv:"polis"},
+  {fr:"justice",art:"la",sv:"rättvisa"},
+  {fr:"tribunal",art:"le",sv:"domstol"},
+  {fr:"crise",art:"la",sv:"kris"},
+  {fr:"pauvreté",art:"la",sv:"fattigdom"},
+  {fr:"richesse",art:"la",sv:"rikedom"},
+  {fr:"loisir",art:"le",sv:"fritid"},
+  {fr:"voyage",art:"le",sv:"resa"},
+  {fr:"tourisme",art:"le",sv:"turism"},
+  {fr:"sport",art:"le",sv:"sport"},
+  {fr:"jeu",art:"le",sv:"spel"},
+  {fr:"danse",art:"la",sv:"dans"},
+  {fr:"peinture",art:"la",sv:"målning"},
+  {fr:"sculpture",art:"la",sv:"skulptur"},
+  {fr:"photographie",art:"la",sv:"fotografi"},
+  {fr:"dessin",art:"le",sv:"teckning"},
+  {fr:"art",art:"le",sv:"konst"},
+  {fr:"littérature",art:"la",sv:"litteratur"},
+  {fr:"poésie",art:"la",sv:"poesi"},
+  {fr:"roman",art:"le",sv:"roman"},
+  {fr:"concert",art:"le",sv:"konsert"},
+  {fr:"festival",art:"le",sv:"festival"},
+  {fr:"exposition",art:"la",sv:"utställning"},
+  {fr:"fête",art:"la",sv:"fest"},
+  {fr:"anniversaire",art:"le",sv:"födelsedag"},
+  {fr:"mariage",art:"le",sv:"bröllop"},
+  {fr:"cadeau",art:"le",sv:"present"},
+  {fr:"invitation",art:"la",sv:"inbjudan"},
+  {fr:"mot",art:"le",sv:"ord"},
+  {fr:"phrase",art:"la",sv:"mening"},
+  {fr:"texte",art:"le",sv:"text"},
+  {fr:"discours",art:"le",sv:"tal"},
+  {fr:"conversation",art:"la",sv:"konversation"},
+  {fr:"dialogue",art:"le",sv:"dialog"},
+  {fr:"question",art:"la",sv:"fråga"},
+  {fr:"réponse",art:"la",sv:"svar"},
+  {fr:"idée",art:"la",sv:"idé"},
+  {fr:"opinion",art:"la",sv:"åsikt"},
+  {fr:"argument",art:"le",sv:"argument"},
+  {fr:"conseil",art:"le",sv:"råd"},
+  {fr:"promesse",art:"la",sv:"löfte"},
+  {fr:"mensonge",art:"le",sv:"lögn"},
+  {fr:"vérité",art:"la",sv:"sanning"},
+  {fr:"secret",art:"le",sv:"hemlighet"},
+  {fr:"nouvelle",art:"la",sv:"nyhet"},
+  {fr:"information",art:"la",sv:"information"},
+  {fr:"lettre",art:"la",sv:"brev"},
+  {fr:"traduction",art:"la",sv:"översättning"},
+  {fr:"vie",art:"la",sv:"liv"},
+  {fr:"mort",art:"la",sv:"död"},
+  {fr:"naissance",art:"la",sv:"födelse"},
+  {fr:"enfance",art:"la",sv:"barndom"},
+  {fr:"jeunesse",art:"la",sv:"ungdom"},
+  {fr:"vieillesse",art:"la",sv:"ålderdom"},
+  {fr:"destin",art:"le",sv:"öde"},
+  {fr:"chance",art:"la",sv:"tur"},
+  {fr:"hasard",art:"le",sv:"slump"},
+  {fr:"raison",art:"la",sv:"anledning"},
+  {fr:"cause",art:"la",sv:"orsak"},
+  {fr:"effet",art:"le",sv:"effekt"},
+  {fr:"but",art:"le",sv:"mål"},
+  {fr:"résultat",art:"le",sv:"resultat"},
+  {fr:"succès",art:"le",sv:"framgång"},
+  {fr:"échec",art:"le",sv:"misslyckande"},
+  {fr:"progrès",art:"le",sv:"framsteg"},
+  {fr:"changement",art:"le",sv:"förändring"},
+  {fr:"problème",art:"le",sv:"problem"},
+  {fr:"solution",art:"la",sv:"lösning"},
+  {fr:"difficulté",art:"la",sv:"svårighet"},
+  {fr:"force",art:"la",sv:"styrka"},
+  {fr:"faiblesse",art:"la",sv:"svaghet"},
+  {fr:"pouvoir",art:"le",sv:"makt"},
+  {fr:"responsabilité",art:"la",sv:"ansvar"},
+  {fr:"danger",art:"le",sv:"fara"},
+  {fr:"risque",art:"le",sv:"risk"},
+  {fr:"sécurité",art:"la",sv:"säkerhet"},
+  {fr:"aide",art:"la",sv:"hjälp"},
+  {fr:"soutien",art:"le",sv:"stöd"},
+  {fr:"amitié",art:"la",sv:"vänskap"},
+  {fr:"solidarité",art:"la",sv:"solidaritet"},
+  {fr:"conflit",art:"le",sv:"konflikt"},
+  {fr:"violence",art:"la",sv:"våld"},
+  {fr:"beauté",art:"la",sv:"skönhet"},
+  {fr:"couleur",art:"la",sv:"färg"},
+  {fr:"forme",art:"la",sv:"form"},
+  {fr:"taille",art:"la",sv:"storlek"},
+  {fr:"poids",art:"le",sv:"vikt"},
+  {fr:"nombre",art:"le",sv:"antal"},
+  {fr:"quantité",art:"la",sv:"mängd"},
+  {fr:"qualité",art:"la",sv:"kvalitet"},
+  {fr:"exemple",art:"le",sv:"exempel"},
+  {fr:"détail",art:"le",sv:"detalj"},
+  {fr:"partie",art:"la",sv:"del"},
+  {fr:"origine",art:"la",sv:"ursprung"},
+  {fr:"tradition",art:"la",sv:"tradition"},
+  {fr:"culture",art:"la",sv:"kultur"},
+  {fr:"valeur",art:"la",sv:"värde"},
+  {fr:"religion",art:"la",sv:"religion"},
+  {fr:"foi",art:"la",sv:"tro"},
+  {fr:"science",art:"la",sv:"vetenskap"},
+  {fr:"technologie",art:"la",sv:"teknik"},
+  {fr:"innovation",art:"la",sv:"innovation"},
+  {fr:"recherche",art:"la",sv:"forskning"},
+  {fr:"découverte",art:"la",sv:"upptäckt"},
+  {fr:"invention",art:"la",sv:"uppfinning"},
+  {fr:"environnement",art:"le",sv:"miljö"},
+  {fr:"pollution",art:"la",sv:"föroreningar"},
+  {fr:"recyclage",art:"le",sv:"återvinning"},
+  {fr:"énergie",art:"la",sv:"energi"},
+  {fr:"électricité",art:"la",sv:"elektricitet"},
+  {fr:"pétrole",art:"le",sv:"olja"},
+  {fr:"gaz",art:"le",sv:"gas"},
+  {fr:"climat",art:"le",sv:"klimat"},
+  {fr:"température",art:"la",sv:"temperatur"},
+  {fr:"déchet",art:"le",sv:"avfall"},
+  {fr:"plastique",art:"le",sv:"plast"},
+  {fr:"football",art:"le",sv:"fotboll"},
+  {fr:"tennis",art:"le",sv:"tennis"},
+  {fr:"natation",art:"la",sv:"simning"},
+  {fr:"cyclisme",art:"le",sv:"cykling"},
+  {fr:"ski",art:"le",sv:"skidåkning"},
+  {fr:"boxe",art:"la",sv:"boxning"},
+  {fr:"rugby",art:"le",sv:"rugby"},
+  {fr:"volleyball",art:"le",sv:"volleyboll"},
+  {fr:"champion",art:"le",sv:"mästare"},
+  {fr:"équipe",art:"la",sv:"lag"},
+  {fr:"entraîneur",art:"le",sv:"tränare"},
+  {fr:"victoire",art:"la",sv:"seger"},
+  {fr:"défaite",art:"la",sv:"förlust"},
+  {fr:"match",art:"le",sv:"match"},
+  {fr:"compétition",art:"la",sv:"tävling"},
+  {fr:"médaille",art:"la",sv:"medalj"},
+  {fr:"achat",art:"le",sv:"köp"},
+  {fr:"vente",art:"la",sv:"försäljning"},
+  {fr:"remise",art:"la",sv:"rabatt"},
+  {fr:"caisse",art:"la",sv:"kassa"},
+  {fr:"reçu",art:"le",sv:"kvitto"},
+  {fr:"commande",art:"la",sv:"beställning"},
+  {fr:"livraison",art:"la",sv:"leverans"},
+  {fr:"garantie",art:"la",sv:"garanti"},
+  {fr:"marque",art:"la",sv:"varumärke"},
+  {fr:"loyer",art:"le",sv:"hyra"},
+  {fr:"propriété",art:"la",sv:"egendom"},
+  {fr:"terrain",art:"le",sv:"tomt/mark"},
+  {fr:"rénovation",art:"la",sv:"renovering"},
+  {fr:"document",art:"le",sv:"dokument"},
+  {fr:"formulaire",art:"le",sv:"formulär"},
+  {fr:"certificat",art:"le",sv:"intyg"},
+  {fr:"demande",art:"la",sv:"ansökan"},
+  {fr:"décision",art:"la",sv:"beslut"},
+  {fr:"plan",art:"le",sv:"plan"},
+  {fr:"objectif",art:"le",sv:"mål/syfte"},
+  {fr:"habitude",art:"la",sv:"vana"},
+  {fr:"méthode",art:"la",sv:"metod"},
+  {fr:"système",art:"le",sv:"system"},
+  {fr:"organisation",art:"la",sv:"organisation"},
+  {fr:"structure",art:"la",sv:"struktur"},
+  {fr:"étape",art:"la",sv:"steg"},
+  {fr:"niveau",art:"le",sv:"nivå"},
+  {fr:"catégorie",art:"la",sv:"kategori"},
+  {fr:"liste",art:"la",sv:"lista"},
+  {fr:"outil",art:"le",sv:"verktyg"},
+  {fr:"ressource",art:"la",sv:"resurs"},
+  {fr:"effort",art:"le",sv:"ansträngning"},
+  {fr:"ménage",art:"le",sv:"hushåll"},
+  {fr:"lessive",art:"la",sv:"tvätt"},
+  {fr:"vaisselle",art:"la",sv:"disk"},
+];
+
+
+const VOWELS = "aeiouéèêëàâùûîïœæh";
+const ROUND = 20;
+
+// Returns the correct display form: "Le danger", "L'hôtel", "La maison"
+function fullForm(art, word) {
+  if (VOWELS.includes(word[0].toLowerCase())) {
+    return "l\u2019" + word;
+  }
+  return (art === "le" ? "Le " : "La ") + word;
+}
+
+// Capital version for result display
+function fullFormCap(art, word) {
+  if (VOWELS.includes(word[0].toLowerCase())) {
+    return "L\u2019" + word;
+  }
+  return (art === "le" ? "Le " : "La ") + word;
+}
+
+let queue = [], current = null, correct = 0, wrong = 0, answered = 0;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startGame() {
+  // Filter out "les" words (only le/la)
+  const pool = ALL_WORDS.filter(w => w.art === "le" || w.art === "la");
+  queue = shuffle(pool).slice(0, ROUND);
+  correct = 0; wrong = 0; answered = 0;
+  updateScore();
+  document.getElementById('progress').style.width = '0%';
+  document.getElementById('game-content').style.display = 'flex';
+  document.getElementById('end-screen').classList.remove('visible');
+  nextWord();
+}
+
+function nextWord() {
+  if (answered >= queue.length) { showEndScreen(); return; }
+  current = queue[answered];
+  document.getElementById('french-word').textContent = current.fr;
+  document.getElementById('word-number').textContent = "ord " + (answered + 1) + " av " + ROUND;
+  document.getElementById('translation').textContent = current.sv;
+  document.getElementById('translation').classList.remove('visible');
+  document.getElementById('reveal-btn').style.display = 'block';
+  document.getElementById('result-word').textContent = '';
+  document.getElementById('result-word').classList.remove('visible');
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback-msg';
+  document.getElementById('next-btn').classList.remove('visible');
+  ['btn-le','btn-la'].forEach(id => {
+    const b = document.getElementById(id);
+    b.disabled = false;
+    b.className = id === 'btn-le' ? 'btn-le' : 'btn-la';
+  });
+}
+
+function revealTranslation() {
+  document.getElementById('translation').classList.add('visible');
+  document.getElementById('reveal-btn').style.display = 'none';
+}
+
+function guess(art) {
+  if (!current) return;
+  const isCorrect = (art === current.art);
+
+  document.getElementById('btn-le').disabled = true;
+  document.getElementById('btn-la').disabled = true;
+
+  const clickedId = art === 'le' ? 'btn-le' : 'btn-la';
+  const correctId = current.art === 'le' ? 'btn-le' : 'btn-la';
+
+  if (isCorrect) {
+    document.getElementById(clickedId).classList.add('correct');
+    document.getElementById('feedback').textContent = '✓ Rätt!';
+    document.getElementById('feedback').className = 'feedback-msg correct';
+    correct++;
+  } else {
+    document.getElementById(clickedId).classList.add('wrong');
+    document.getElementById(correctId).classList.add('correct');
+    document.getElementById('feedback').textContent = '✗ Fel';
+    document.getElementById('feedback').className = 'feedback-msg wrong';
+    wrong++;
+  }
+
+  // Show correct full form
+  const rf = document.getElementById('result-word');
+  rf.textContent = fullFormCap(current.art, current.fr);
+  rf.classList.add('visible');
+
+  // Always reveal translation
+  document.getElementById('translation').classList.add('visible');
+  document.getElementById('reveal-btn').style.display = 'none';
+
+  answered++;
+  updateScore();
+  document.getElementById('progress').style.width = (answered / ROUND * 100) + '%';
+  document.getElementById('next-btn').textContent = answered >= queue.length ? 'Se resultat →' : 'Nästa ord →';
+  document.getElementById('next-btn').classList.add('visible');
+}
+
+function updateScore() {
+  document.getElementById('correct-count').textContent = '✓ ' + correct;
+  document.getElementById('wrong-count').textContent   = '✗ ' + wrong;
+}
+
+function showEndScreen() {
+  document.getElementById('game-content').style.display = 'none';
+  document.getElementById('end-screen').classList.add('visible');
+  const pct = Math.round(correct / ROUND * 100);
+  document.getElementById('end-score').textContent = correct + ' / ' + ROUND;
+  document.getElementById('end-label').textContent =
+    pct === 100 ? 'Perfekt! Imponerande! 🎉' :
+    pct >= 80   ? 'Bra jobbat! Fortsätt så!' :
+    pct >= 60   ? 'Inte illa – öva lite till!' :
+                  'Kämpa på – det kommer!';
+}
+
+function restartGame() { startGame(); }
+
+startGame();
+</script>
+</body>
+</html>
